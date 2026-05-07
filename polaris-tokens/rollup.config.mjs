@@ -1,11 +1,12 @@
 import {readFileSync} from 'fs';
+import {fileURLToPath} from 'node:url';
 
 import {babel} from '@rollup/plugin-babel';
 import {nodeResolve} from '@rollup/plugin-node-resolve';
 import commonjs from '@rollup/plugin-commonjs';
 
 const pkg = JSON.parse(
-  readFileSync(new URL('./package.json', import.meta.url).pathname),
+  readFileSync(fileURLToPath(new URL('./package.json', import.meta.url))),
 );
 const extensions = ['.js', '.jsx', '.ts', '.tsx'];
 

@@ -47,22 +47,24 @@ module.exports.styles = function styles({
     };
   }
 
-  function transformEsNext(rollup, id, postCssOutput) {
-    const relativePath = `./${path.relative(
-      path.dirname(id),
-      id.replace(/(\.module)?\.css$/, processedExt),
-    )}`;
+function transformEsNext(rollup, id, postCssOutput) {
+    // 1. Calculate the safe Windows path
+    const fileName = path
+      .relative(path.join(process.cwd(), 'src'), id)
+      .replace(/(\.module)?\.css$/, processedExt)
+      .replace(/\\/g, '/');
+
+    // 2. Use 'rollup' and use 'fileName'
     rollup.emitFile({
       type: 'asset',
-      fileName: id
-        .replace(`${inputRoot}/`, '')
-        .replace(/(\.module)?\.css$/, processedExt),
+      fileName: fileName, 
       source: postCssOutput.css,
     });
 
     const properties = JSON.stringify(postCssOutput.tokens, null, 2);
-    // No need to specify no-treeshake here as .css files get treated as
-    // external and thus their imports will not be tree shaken away anyway
+    // Ensure the import path in the JS file matches the new filename
+    const relativePath = `./${path.basename(fileName)}`; 
+
     return {
       code: `import '${relativePath}';\nexport default ${properties};`,
     };
@@ -116,8 +118,12 @@ module.exports.styles = function styles({
       rollup.error(err.message);
     }
 
-    // Regular css file
-    rollup.emitFile({type: 'asset', fileName: output, source: css});
+  // Use 'rollup' (the first argument of this function)
+    rollup.emitFile({
+      type: 'asset',
+      fileName: output, // 'output' is a variable defined at the top of the file
+      source: css,
+    });
   }
 
   return {

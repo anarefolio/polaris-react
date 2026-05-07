@@ -23,7 +23,7 @@
     "build:assets": "ts-node --skip-project scripts/index.ts",
     "build:js": "rollup -c",
     "build:types": "tsc -b",
-    "build:clean": "rm -rf build",
+    "build:clean": "node -e \"require('fs').rmSync('build', {recursive: true, force: true})\"",
     "dev": "rollup -c -w",
     "lint": "run-p lint:*",
     "lint:js": "TIMING=1 eslint --cache .",

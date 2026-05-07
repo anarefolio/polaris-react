@@ -1,4 +1,4 @@
-// rollup.config.js
+import {fileURLToPath} from 'node:url';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -10,8 +10,13 @@ import jsYaml from 'js-yaml';
 import svgr from '@svgr/core';
 
 const convert = svgr.default;
-const iconBasePath = new URL('./icons', import.meta.url).pathname;
-const iconPaths = globby.sync(path.join(iconBasePath, '*.yml'));
+
+// Windows Fix: Ensure paths use forward slashes for globby and path comparison
+const toPosix = (p) => p.replace(/\\/g, '/');
+const iconBasePath = fileURLToPath(new URL('./icons', import.meta.url));
+const posixBasePath = toPosix(iconBasePath);
+
+const iconPaths = globby.sync(toPosix(path.join(iconBasePath, '*.yml')));
 
 const iconExports = [];
 const iconTypes = [];
@@ -31,8 +36,8 @@ iconPaths.forEach((filename) => {
 
   ommitedKeys.forEach((key) => delete iconData[key]);
 
-  const exportName = filename
-    .replace(`${iconBasePath}/`, '')
+  const exportName = toPosix(filename)
+    .replace(`${posixBasePath}/`, '')
     .replace('.yml', '');
 
   iconMetadata[exportName] = {
@@ -68,8 +73,6 @@ declare const metadata: {
 export default metadata;
 `.trim();
 
-// We know react only ships cjs with a default export. By being explicit here,
-// we get to shave off some unneeded interop code
 const interop = (id) => (id === 'react' ? 'defaultOnly' : 'auto');
 
 function customTypes({fileName, source}) {
@@ -85,19 +88,8 @@ function customTypes({fileName, source}) {
   };
 }
 
-/**
- * A rollup plugin that acts upon SVG files. It will:
- *
- * - Run our SVGO optimization config over the SVG contents
- * - Write the SVG to the specified `outputFolder`, for people that wish to use
- *   the raw icons
- * - Pass the optimized SVG into SVGR and return the result so that rollup can
- *   inline the result into JavaScript output, for people who wish to import
- *   React components from the index file
- */
 function svgBuild(options = {}) {
   const filter = createFilter(options.include || '**/*.svg', options.exclude);
-
   const svgs = [];
 
   return {
@@ -108,7 +100,6 @@ function svgBuild(options = {}) {
       }
 
       const svg = fs.readFileSync(id, 'utf8');
-
       svgs.push({id, svg});
 
       const svgrState = {filePath: id, caller: {name: 'svgBuild'}};
@@ -150,8 +141,9 @@ export default [
         entryFileNames: '[name].js',
         chunkFileNames: '[name].js',
         manualChunks: (id) => {
-          if (id.startsWith(iconBasePath)) {
-            return id.replace(iconBasePath, 'icons/');
+          const posixId = toPosix(id);
+          if (posixId.startsWith(posixBasePath)) {
+            return posixId.replace(`${posixBasePath}/`, 'icons/');
           }
         },
       },
@@ -162,8 +154,9 @@ export default [
         entryFileNames: '[name].mjs',
         chunkFileNames: '[name].mjs',
         manualChunks: (id) => {
-          if (id.startsWith(iconBasePath)) {
-            return id.replace(iconBasePath, 'icons/');
+          const posixId = toPosix(id);
+          if (posixId.startsWith(posixBasePath)) {
+            return posixId.replace(`${posixBasePath}/`, 'icons/');
           }
         },
       },
@@ -171,21 +164,16 @@ export default [
 
     external: ['react'],
     onwarn: (warning, warn) => {
-      // Unresolved imports means Rollup couldn't find an import, possibly because
-      // we made a typo in the file name. Fail the build in that case so we know
-      // when the library is no longer self-contained or we have bad imports
       if (warning.code === 'UNRESOLVED_IMPORT') {
         throw new Error(warning.message);
       }
-
-      // Use default for everything else
       warn(warning);
     },
     plugins: [
       virtual({
         'src/index.ts': entrypointContent,
       }),
-      svgBuild({include: `${iconBasePath}/*.svg`}),
+      svgBuild({include: `${posixBasePath}/*.svg`}),
       babel({
         rootMode: 'upward',
         exclude: 'node_modules/**',
